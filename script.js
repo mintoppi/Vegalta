@@ -642,32 +642,88 @@ document.addEventListener('DOMContentLoaded', () => {
     renderResults();
     renderNews();
 
-    // Mock Countdown Timer (Next Match)
-    const matchDate = new Date("2026-02-07T14:00:00");
+    // Confirmed kickoff times only. Add new fixtures here using Japan time (+09:00).
+    const upcomingFixtures = [
+        {
+            label: '2026/27 明治安田J2リーグ 第21節',
+            home: 'ベガルタ仙台',
+            away: '湘南ベルマーレ',
+            venue: 'ユアテックスタジアム仙台',
+            kickoff: '2026-12-06T14:00:00+09:00'
+        },
+        {
+            label: '2026/27 明治安田J2リーグ 第22節',
+            home: 'RB大宮アルディージャ',
+            away: 'ベガルタ仙台',
+            venue: 'NACK5スタジアム大宮',
+            kickoff: '2026-12-12T14:00:00+09:00'
+        }
+    ].map(fixture => ({ ...fixture, kickoffMs: Date.parse(fixture.kickoff) }))
+        .filter(fixture => Number.isFinite(fixture.kickoffMs))
+        .sort((a, b) => a.kickoffMs - b.kickoffMs);
 
-    function updateCountdown() {
-        const now = new Date();
-        const diff = matchDate - now;
+    function renderNextMatch() {
+        const details = document.getElementById('next-match-details');
+        if (!details) return;
 
-        if (diff <= 0) {
-            const el = document.getElementById('countdown');
-            if (el) el.innerHTML = "MATCH DAY!";
-            return;
+        const empty = document.getElementById('next-match-empty');
+        const round = document.getElementById('next-match-round');
+        const home = document.getElementById('next-match-home');
+        const away = document.getElementById('next-match-away');
+        const venue = document.getElementById('next-match-venue');
+        const kickoff = document.getElementById('next-match-kickoff');
+        const countdown = document.getElementById('countdown');
+        const formatKickoff = new Intl.DateTimeFormat('ja-JP', {
+            timeZone: 'Asia/Tokyo',
+            year: 'numeric',
+            month: 'long',
+            day: 'numeric',
+            weekday: 'short',
+            hour: '2-digit',
+            minute: '2-digit',
+            hourCycle: 'h23'
+        });
+
+        let shownFixture = null;
+        let timer;
+        function tick() {
+            const now = Date.now();
+            const next = upcomingFixtures.find(fixture => fixture.kickoffMs > now);
+
+            if (!next) {
+                details.hidden = true;
+                empty.hidden = false;
+                if (timer !== undefined) clearInterval(timer);
+                return;
+            }
+
+            if (next !== shownFixture) {
+                shownFixture = next;
+                round.textContent = next.label;
+                home.textContent = next.home;
+                away.textContent = next.away;
+                home.classList.toggle('text-blue', next.home === 'ベガルタ仙台');
+                away.classList.toggle('text-blue', next.away === 'ベガルタ仙台');
+                venue.textContent = next.venue;
+                kickoff.dateTime = next.kickoff;
+                kickoff.textContent = `${formatKickoff.format(next.kickoffMs)}（日本時間）`;
+                details.hidden = false;
+                empty.hidden = true;
+            }
+
+            const remaining = Math.ceil((next.kickoffMs - now) / 1000);
+            const days = Math.floor(remaining / 86400);
+            const hours = Math.floor(remaining / 3600) % 24;
+            const minutes = Math.floor(remaining / 60) % 60;
+            const seconds = remaining % 60;
+            countdown.textContent = `${days}日 ${hours}時間 ${minutes}分 ${seconds}秒`;
         }
 
-        const days = Math.floor(diff / (1000 * 60 * 60 * 24));
-        const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
-        const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
-        const seconds = Math.floor((diff % (1000 * 60)) / 1000);
-
-        const countdownEl = document.getElementById('countdown');
-        if (countdownEl) {
-            countdownEl.innerText = `${days}日 ${hours}時間 ${minutes}分 ${seconds}秒`;
-        }
+        timer = setInterval(tick, 1000);
+        tick();
     }
 
-    setInterval(updateCountdown, 1000); // Update every second
-    updateCountdown(); // Initial call
+    renderNextMatch();
 
     // Scroll Animation - Advanced Observer
     const revealObserver = new IntersectionObserver((entries) => {
